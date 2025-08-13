@@ -1,0 +1,215 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>أوقات الصلاة</title>
+<meta name="theme-color" content="#d4af37" />
+<style>
+:root{
+  --gold:#d4af37;
+  --gold-light:#e8c867;
+  --text:#fff;
+  --muted:#ccc;
+}
+body{
+  margin:0;
+  font-family:"Tahoma",sans-serif;
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.35)),
+    url("bg.jpg") center/cover fixed no-repeat;
+  color:var(--text);
+}
+header{
+  text-align:center;
+  padding:15px;
+  background:rgba(0,0,0,.5);
+  border-bottom:2px solid var(--gold);
+  font-size:24px;
+  font-weight:bold;
+}
+header .sub{
+  font-size:12px;
+  color:var(--muted);
+}
+.wrap{
+  width:80%;
+  margin:20px auto;
+  padding:20px;
+  background:rgba(20,20,20,0.4);
+  backdrop-filter:blur(10px);
+  border-radius:16px;
+  border:1px solid rgba(212,175,55,0.3);
+  box-shadow:0 10px 30px rgba(0,0,0,0.4);
+}
+.next-prayer{
+  text-align:center;
+  font-size:18px;
+  font-weight:bold;
+  background:rgba(212,175,55,0.15);
+  padding:10px;
+  border:1px solid rgba(212,175,55,0.4);
+  border-radius:10px;
+  margin-bottom:15px;
+}
+.loc{
+  text-align:center;
+  font-size:12px;
+  margin-bottom:10px;
+  color:var(--muted);
+}
+.prayer-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+  border: 2px solid var(--gold);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 15px;
+}
+.prayer-table th {
+  background: linear-gradient(180deg, var(--gold), var(--gold-light));
+  color: #000;
+  font-size: 18px;
+  padding: 14px;
+  text-align: center;
+}
+.prayer-table td {
+  padding: 14px;
+  text-align: center;
+  font-size: 17px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+}
+.prayer-table tr:last-child td {
+  border-bottom: none;
+}
+.prayer-table tr:hover td {
+  background: rgba(212, 175, 55, 0.15);
+}
+.icon {
+  margin-left: 6px;
+  font-size: 16px;
+  color: var(--gold);
+}
+footer{
+  text-align:center;
+  padding:10px;
+  font-size:12px;
+  color:var(--muted);
+  background:rgba(0,0,0,.5);
+  border-top:2px solid var(--gold);
+}
+</style>
+</head>
+<body>
+
+<header>
+🕌 أوقات الصلاة
+<div class="sub">تحديد الموقع تلقائيًا | طريقة أم القرى</div>
+</header>
+
+<div class="wrap">
+  <div class="loc" id="locText">جارٍ تحديد موقعك…</div>
+  <div class="next-prayer" id="nextPrayerBox">جاري تحديد الصلاة القادمة...</div>
+
+  <table class="prayer-table">
+    <thead>
+      <tr>
+        <th>الصلاة</th>
+        <th>الوقت</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="icon">🌙</span> الفجر</td>
+        <td id="fajr">--:--</td>
+      </tr>
+      <tr>
+        <td><span class="icon">🌙</span> الظهر</td>
+        <td id="dhuhr">--:--</td>
+      </tr>
+      <tr>
+        <td><span class="icon">🌙</span> العصر</td>
+        <td id="asr">--:--</td>
+      </tr>
+      <tr>
+        <td><span class="icon">🌙</span> المغرب</td>
+        <td id="maghrib">--:--</td>
+      </tr>
+      <tr>
+        <td><span class="icon">🌙</span> العشاء</td>
+        <td id="isha">--:--</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>© 2025 - موقع أوقات الصلاة</footer>
+
+<script>
+function loadTimings(lat, lon){
+  const url=`https://api.aladhan.com/v1/timings?latitude=${lat}&longitude=${lon}&method=4`;
+  fetch(url).then(r=>r.json()).then(json=>{
+    const t=json.data.timings;
+    fajr.textContent=t.Fajr;
+    dhuhr.textContent=t.Dhuhr;
+    asr.textContent=t.Asr;
+    maghrib.textContent=t.Maghrib;
+    isha.textContent=t.Isha;
+    startNextPrayerCountdown(t);
+  });
+}
+function setLocationTextFromTZ(){
+  try{
+    const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
+    locText.textContent=tz.replace(/_/g,' ').replace(/\//g,' - ');
+  }catch(e){}
+}
+function startNextPrayerCountdown(timings){
+  const order=["Fajr","Dhuhr","Asr","Maghrib","Isha"];
+  const ar={Fajr:"الفجر",Dhuhr:"الظهر",Asr:"العصر",Maghrib:"المغرب",Isha:"العشاء"};
+  let next=calcNext(new Date());
+  function calcNext(now){
+    const today=new Date();
+    const list=order.map(n=>({name:n,time:parse(timings[n],today)}));
+    let np=list.find(p=>p.time>now);
+    if(!np){
+      const tomorrow=new Date(now);tomorrow.setDate(now.getDate()+1);
+      np={name:"Fajr",time:parse(timings.Fajr,tomorrow)};
+    }
+    return np;
+  }
+  function parse(str,base){
+    const [h,m]=str.split(":").map(Number);
+    const d=new Date(base);d.setHours(h,m,0,0);return d;
+  }
+  function tick(){
+    const now=new Date();
+    if(now>=next.time) next=calcNext(now);
+    let diff=next.time-now;
+    let s=Math.floor(diff/1000);
+    let h=String(Math.floor(s/3600)).padStart(2,'0');
+    let m=String(Math.floor((s%3600)/60)).padStart(2,'0');
+    let sec=String(s%60).padStart(2,'0');
+    nextPrayerBox.textContent=`الصلاة القادمة: ${ar[next.name]} — ${h}:${m}:${sec}`;
+  }
+  tick();
+  setInterval(tick,1000);
+}
+if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    setLocationTextFromTZ();
+    loadTimings(pos.coords.latitude,pos.coords.longitude);
+  },()=>{
+    locText.textContent="تعذّر تحديد الموقع، عرض أوقات الرياض";
+    loadTimings(24.7136,46.6753);
+  });
+}else{
+  locText.textContent="المتصفح لا يدعم تحديد الموقع";
+  loadTimings(24.7136,46.6753);
+}
+</script>
+</body>
+</html>
